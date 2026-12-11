@@ -24,6 +24,14 @@ busReady	KEYWORD2
 isConnected	KEYWORD2
 deviceInfo	KEYWORD2
 printInfo	KEYWORD2
+address	KEYWORD2
+setAddress	KEYWORD2
+locate	KEYWORD2
+changeAddress	KEYWORD2
+resetFactoryAddress	KEYWORD2
+usingStoredAddress	KEYWORD2
+findDevices	KEYWORD2
+reset	KEYWORD2
 protocol	KEYWORD2
 bus	KEYWORD2
 
@@ -37,3 +45,6 @@ S2	LITERAL1
 S3	LITERAL1
 S4	LITERAL1
 ALL	LITERAL1
+connect	KEYWORD2
+readAddress	KEYWORD2
+restart	KEYWORD2
