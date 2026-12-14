@@ -10,7 +10,9 @@
  *   scan           list the devices on the bus
  *   use <hex>      talk to the module at that address (does not change it)
  *   change <hex>   store a new address in the module (08..77)
- *   reset          restore the factory address
+ *   change <current> <new> the same for the module at <current>
+ *   reset          factory address of the current module
+ *   reset <hex>    factory address of the module at that address
  *   read           read the buttons
  *   info           show the current address
  *
@@ -157,9 +159,26 @@ void useAddress(const String &text) {
   showStatus();
 }
 
+// "<new>" changes the current module; "<current> <new>" the one at <current>.
 void changeTo(const String &text) {
+  String target = text;
+  const int space = text.indexOf(' ');
   uint8_t address = 0U;
-  if (!parseAddress(text, address)) return;
+
+  if (space >= 0) {
+    target = text.substring(space + 1);
+    target.trim();
+    uint8_t current = 0U;
+    if (!parseAddress(text.substring(0, space), current) || !parseAddress(target, address)) return;
+
+    const uint8_t previous = dpad.address();
+    if (!dpad.connect(current)) {
+      Serial.println("ERROR: no D-Pad module at that address");
+      dpad.connect(previous);
+      return;
+    }
+  }
+  if (!parseAddress(target, address)) return;
 
   // changeAddress() refuses an address that is already in use, stores the new one
   // in the module and updates the object.
@@ -171,7 +190,19 @@ void changeTo(const String &text) {
   showStatus();
 }
 
-void rechangeAddress() {
+// Restores the factory address. With an address, of the module found there.
+void rechangeAddress(const String &text) {
+  if (text.length() > 0U) {
+    uint8_t address = 0U;
+    if (!parseAddress(text, address)) return;
+
+    const uint8_t previous = dpad.address();
+    if (!dpad.connect(address)) {
+      Serial.println("ERROR: no D-Pad module at that address");
+      dpad.connect(previous);
+      return;
+    }
+  }
   if (dpad.resetFactoryAddress()) {
     Serial.println("OK: factory address restored");
   } else {
@@ -195,7 +226,7 @@ void readValue() {
 }
 
 void printHelp() {
-  Serial.println("Commands: scan | use <hex> | change <hex> | reset | read | info");
+  Serial.println("Commands: scan | use <hex> | change [current] <hex> | reset [hex] | read | info");
 }
 
 void processCommand(String line) {
@@ -206,6 +237,13 @@ void processCommand(String line) {
   String value = space < 0 ? String() : line.substring(space + 1);
   value.trim();
 
+  // The commands that talk to the module first look for it: it may have been
+  // plugged in after start, or be at another address.
+  if (((command == "change" && value.indexOf(' ') < 0) || command == "read" || command == "info" ||
+       (command == "reset" && value.length() == 0U)) && !dpad.isConnected()) {
+    locateModule();
+  }
+
   if (command == "scan") {
     scanBus();
   } else if (command == "use") {
@@ -213,7 +251,7 @@ void processCommand(String line) {
   } else if (command == "change") {
     changeTo(value);
   } else if (command == "reset") {
-    rechangeAddress();
+    rechangeAddress(value);
   } else if (command == "read") {
     readValue();
   } else if (command == "info") {
